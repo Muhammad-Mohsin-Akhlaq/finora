@@ -94,7 +94,7 @@ class PsxHarvester:
                 INSERT INTO stocks.stockmarketsymbols (
                     symbol, name, sectorname, isetf, isdebt, isgem
                 ) VALUES ($1, $2, $3, $4, $5, $6)
-                ON CONFLICT (symbol) DO NOTHING;
+                ON CONFLICT (exchangecode, symbol) DO NOTHING;
             """,
           to_insert,
       )
@@ -291,7 +291,8 @@ class PsxHarvester:
                 """
                             INSERT INTO stocks.stockmarketdata (
                                 symbol, date, open, high, low, close, volume
-                            ) VALUES ($1, $2, $3, $4, $5, $6, $7);
+                            ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+                            ON CONFLICT (exchangecode, symbol, date) DO NOTHING;
                         """,
                 to_insert,
             )
@@ -368,7 +369,8 @@ class PsxHarvester:
               """
                         INSERT INTO stocks.stockmarketdata (
                             symbol, date, open, high, low, close, volume
-                        ) VALUES ($1, $2, $3, $4, $5, $6, $7);
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+                        ON CONFLICT (exchangecode, symbol, date) DO NOTHING;
                     """,
               to_insert,
           )
