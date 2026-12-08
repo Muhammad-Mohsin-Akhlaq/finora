@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Finora",
+    "slug": "finora",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "finora",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.finora.wealth"
+    },
+    "android": {
+      "package": "app.finora.wealth"
+    }
+  }
+}

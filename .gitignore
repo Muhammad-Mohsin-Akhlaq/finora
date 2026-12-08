@@ -1,0 +1,12 @@
+node_modules
+.next
+.expo
+dist
+build
+.env
+.env.local
+.venv
+__pycache__
+*.pyc
+.turbo
+.DS_Store

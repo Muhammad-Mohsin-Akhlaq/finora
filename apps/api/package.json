@@ -1,0 +1,26 @@
+{
+  "name": "@finora/api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "start": "tsx src/server.ts"
+  },
+  "dependencies": {
+    "@finora/db": "workspace:*",
+    "@finora/finance": "workspace:*",
+    "@finora/types": "workspace:*",
+    "@hono/node-server": "^1.13.0",
+    "bcryptjs": "^2.4.3",
+    "hono": "^4.6.0",
+    "jose": "^5.9.0",
+    "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0"
+  }
+}
