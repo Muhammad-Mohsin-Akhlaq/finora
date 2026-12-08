@@ -2,9 +2,10 @@
   "name": "@finora/finance",
   "version": "0.1.0",
   "private": true,
-  "main": "./src/index.ts",
+  "main": "./dist/index.js",
   "types": "./src/index.ts",
   "scripts": {
+    "build": "tsc --outDir dist --declaration --module CommonJS --moduleResolution Node --noEmit false",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
