@@ -102,7 +102,7 @@ analyticsRoutes.get("/look-through", async (c) => {
     .innerJoin(fund, eq(fundTransactions.fundId, fund.fundId))
     .where(inArray(fundTransactions.portfolioId, ids));
 
-  const unitsByFund = new Map<number, { mufapFundId: number; units: number }>();
+  const unitsByFund = new Map<number, { mufapFundId: string; units: number }>();
   for (const ft of fTxRows) {
     const prev = unitsByFund.get(ft.fundId) ?? { mufapFundId: ft.mufapFundId, units: 0 };
     const delta = ft.transactionType === "REDEMPTION" ? -Number(ft.units) : Number(ft.units);

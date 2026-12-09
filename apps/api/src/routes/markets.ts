@@ -125,7 +125,7 @@ marketRoutes.get("/funds", async (c) => {
 
 // Mutual Fund NAV history
 marketRoutes.get("/funds/:mufapFundId/history", async (c) => {
-  const mufapFundId = Number(c.req.param("mufapFundId"));
+  const mufapFundId = c.req.param("mufapFundId");
   const navs = await db
     .select()
     .from(fundnav)

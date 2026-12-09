@@ -20,3 +20,8 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python services/ingestion/src/main.py sync --market psx
+      - name: Run daily MUFAP incremental sync
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python services/ingestion/src/main.py sync --market mufap

@@ -19,8 +19,8 @@ compareRoutes.get("/", async (c) => {
 
   const fundIds = fundIdsParam
     .split(",")
-    .map((s) => Number(s.trim()))
-    .filter((n) => Number.isFinite(n) && n > 0);
+    .map((s) => s.trim())
+    .filter(Boolean);
 
   const series = [];
   let primaryBenchmarkReturn: number | undefined;

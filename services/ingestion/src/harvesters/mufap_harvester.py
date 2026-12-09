@@ -138,8 +138,7 @@ class MufapHarvester:
     )
 
     amc_rows = await db.fetch(
-        "SELECT mufapamcid, name FROM mutualfunds.amc WHERE isactive = 1 ORDER"
-        " BY name ASC;"
+        "SELECT mufapamcid, name FROM mutualfunds.amc ORDER BY name ASC;"
     )
     existing_funds_rows = await db.fetch(
         "SELECT mufapfundid, mufapamcid FROM mutualfunds.fund;"

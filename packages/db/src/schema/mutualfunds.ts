@@ -17,7 +17,7 @@ export const mutualfundsSchema = pgSchema("mutualfunds");
 export const amc = mutualfundsSchema.table("amc", {
   amcId: bigserial("amcid", { mode: "number" }).primaryKey(),
   name: text("name").notNull(),
-  mufapAmcId: integer("mufapamcid").unique().notNull(),
+  mufapAmcId: text("mufapamcid").unique().notNull(),
   code: text("code"),
   website: text("website"),
   establishedDate: date("establisheddate"),
@@ -26,8 +26,8 @@ export const amc = mutualfundsSchema.table("amc", {
 export const fund = mutualfundsSchema.table("fund", {
   fundId: bigserial("fundid", { mode: "number" }).primaryKey(),
   name: text("name").notNull(),
-  mufapFundId: integer("mufapfundid").notNull(),
-  mufapAmcId: integer("mufapamcid").notNull(),
+  mufapFundId: text("mufapfundid").notNull(),
+  mufapAmcId: text("mufapamcid").notNull(),
   code: text("code"),
   pricingMechanism: text("pricingmechanism"),
   category: text("category"),
@@ -40,8 +40,8 @@ export const fundnav = mutualfundsSchema.table(
   "fundnav",
   {
     fundNavId: bigserial("fundnavid", { mode: "number" }).primaryKey(),
-    mufapFundId: integer("mufapfundid").notNull(),
-    mufapAmcId: integer("mufapamcid").notNull(),
+    mufapFundId: text("mufapfundid").notNull(),
+    mufapAmcId: text("mufapamcid").notNull(),
     offer: numeric("offer", { precision: 18, scale: 4 }),
     repurchase: numeric("repurchase", { precision: 18, scale: 4 }),
     nav: numeric("nav", { precision: 18, scale: 4 }).notNull(),
@@ -123,7 +123,7 @@ export const fundCompositions = mutualfundsSchema.table("fund_compositions", {
 
 export const fundwatermark = mutualfundsSchema.table("fundwatermark", {
   id: bigserial("id", { mode: "number" }).primaryKey(),
-  mufapAmcId: integer("mufapamcid").notNull(),
-  mufapFundId: integer("mufapfundid").notNull(),
+  mufapAmcId: text("mufapamcid").notNull(),
+  mufapFundId: text("mufapfundid").notNull(),
   lastUpdated: date("lastupdated").notNull(),
 });

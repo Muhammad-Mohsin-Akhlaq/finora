@@ -81,7 +81,7 @@ export interface StockHolding {
 
 export interface MutualFundHolding {
   fundId: number;
-  mufapFundId: number;
+  mufapFundId: string;
   fundName: string;
   amcName: string;
   category: string;

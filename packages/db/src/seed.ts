@@ -179,8 +179,8 @@ async function main() {
   await db
     .insert(amc)
     .values([
-      { name: "Al Meezan Investment Management", mufapAmcId: 1, code: "ALMEEZAN" },
-      { name: "UBL Fund Managers", mufapAmcId: 2, code: "UBLFUNDS" },
+      { name: "Al Meezan Investment Management", mufapAmcId: "1", code: "ALMEEZAN" },
+      { name: "UBL Fund Managers", mufapAmcId: "2", code: "UBLFUNDS" },
     ])
     .onConflictDoNothing();
 
@@ -188,8 +188,8 @@ async function main() {
     .insert(fund)
     .values({
       name: "Al Meezan Mutual Fund",
-      mufapFundId: 101,
-      mufapAmcId: 1,
+      mufapFundId: "101",
+      mufapAmcId: "1",
       code: "AMMF",
       category: "Shariah Compliant Equity",
       currency: "PKR",
@@ -203,8 +203,8 @@ async function main() {
     d.setDate(d.getDate() - i);
     const nav = 24.5 * (1 + (29 - i) * 0.0048 + Math.sin(i * 0.3) * 0.007);
     navRows.push({
-      mufapFundId: 101,
-      mufapAmcId: 1,
+      mufapFundId: "101",
+      mufapAmcId: "1",
       nav: nav.toFixed(4),
       offer: (nav * 1.02).toFixed(4),
       repurchase: nav.toFixed(4),
