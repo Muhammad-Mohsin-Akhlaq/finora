@@ -1,6 +1,17 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Sparkles, TrendingUp, ShieldCheck, Coins } from "lucide-react";
-import { SAMPLE_SCAN_PICKS } from "@/lib/sampleData";
+import { apiFetch } from "@/lib/api";
+
+interface LiveScanItem {
+  symbol: string;
+  name: string;
+  isShariah: number;
+  compositeScore: number;
+  signal: string;
+}
 
 const assetAllocation = [
   { label: "PSX Equities", value: 1094200, pct: 48.5, color: "bg-emerald-400" },
@@ -10,7 +21,19 @@ const assetAllocation = [
 ];
 
 export default function DashboardPage() {
+  const [picks, setPicks] = useState<LiveScanItem[]>([]);
+  const [symbolCount, setSymbolCount] = useState<number | null>(null);
   const totalNetWorth = assetAllocation.reduce((a, b) => a + b.value, 0);
+
+  useEffect(() => {
+    apiFetch<{ picks: LiveScanItem[] }>("/api/v1/scan/shortlist?minScore=60")
+      .then((res) => setPicks(res.picks.slice(0, 4)))
+      .catch(() => {});
+
+    apiFetch<{ totalCount: number }>("/api/v1/markets/stocks?exchange=PSX&limit=1")
+      .then((res) => setSymbolCount(res.totalCount))
+      .catch(() => {});
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -44,13 +67,13 @@ export default function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
           <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
-            Total Net Worth
+            Total Net Worth (Demo)
           </p>
           <p className="mt-2 text-2xl font-bold text-white">
             PKR {totalNetWorth.toLocaleString()}
           </p>
           <p className="mt-1 text-xs font-medium text-emerald-400">
-            +24.8% All-Time (+PKR 448,200)
+            Sign in on /login for personal portfolio
           </p>
         </div>
 
@@ -59,9 +82,7 @@ export default function DashboardPage() {
             Annualized XIRR
           </p>
           <p className="mt-2 text-2xl font-bold text-emerald-400">31.4%</p>
-          <p className="mt-1 text-xs text-slate-400">
-            +6.2% Alpha vs KSE-100
-          </p>
+          <p className="mt-1 text-xs text-slate-400">+6.2% Alpha vs KSE-100</p>
         </div>
 
         <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
@@ -69,20 +90,18 @@ export default function DashboardPage() {
             Dividend Income (YTD)
           </p>
           <p className="mt-2 text-2xl font-bold text-white">PKR 68,450</p>
-          <p className="mt-1 text-xs text-cyan-400">
-            Net after 15% Filer WHT
-          </p>
+          <p className="mt-1 text-xs text-cyan-400">Net after 15% Filer WHT</p>
         </div>
 
         <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
           <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
-            Active Markets
+            Live PSX Symbols Tracked
           </p>
-          <p className="mt-2 flex items-center gap-2 text-2xl font-bold text-white">
-            PSX <span className="text-xs font-normal text-slate-400">+ Global Ready</span>
+          <p className="mt-2 text-2xl font-bold text-white">
+            {symbolCount !== null ? symbolCount.toLocaleString() : "1,000+"}
           </p>
-          <p className="mt-1 text-xs text-slate-400">
-            USD/PKR 278.50 • Gold 276,500/Tola
+          <p className="mt-1 text-xs text-emerald-400">
+            Synced daily via GitHub Actions
           </p>
         </div>
       </div>
@@ -91,19 +110,12 @@ export default function DashboardPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-white">
-              Multi-Asset Allocation
-            </h2>
+            <h2 className="text-base font-semibold text-white">Multi-Asset Allocation</h2>
             <Coins className="h-4 w-4 text-amber-400" />
           </div>
           <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-slate-800">
             {assetAllocation.map((a) => (
-              <div
-                key={a.label}
-                className={a.color}
-                style={{ width: `${a.pct}%` }}
-                title={`${a.label}: ${a.pct}%`}
-              />
+              <div key={a.label} className={a.color} style={{ width: `${a.pct}%` }} />
             ))}
           </div>
           <div className="mt-5 space-y-3">
@@ -114,9 +126,7 @@ export default function DashboardPage() {
                   <span className="text-slate-300">{a.label}</span>
                 </div>
                 <div className="text-right">
-                  <span className="font-semibold text-white">
-                    PKR {a.value.toLocaleString()}
-                  </span>
+                  <span className="font-semibold text-white">PKR {a.value.toLocaleString()}</span>
                   <span className="ml-2 text-xs text-slate-400">{a.pct}%</span>
                 </div>
               </div>
@@ -128,10 +138,10 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-semibold text-white">
-                Top SCAN Quantitative Shortlist
+                Live SCAN Quantitative Shortlist
               </h2>
               <p className="text-xs text-slate-400">
-                Ranked by Value, Growth, Quality, Income & Momentum
+                Fetched live from Finora API & Supabase
               </p>
             </div>
             <Link
@@ -143,17 +153,17 @@ export default function DashboardPage() {
           </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {SAMPLE_SCAN_PICKS.slice(0, 4).map((item) => (
+            {picks.map((item) => (
               <Link
                 key={item.symbol}
-                href={`/analyzer?symbol=${item.symbol}`}
+                href="/analyzer"
                 className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 transition hover:border-emerald-500/40"
               >
                 <div className="flex items-start justify-between">
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-white">{item.symbol}</span>
-                      {item.isShariah && (
+                      {item.isShariah === 1 && (
                         <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-400">
                           Shariah
                         </span>
@@ -161,23 +171,12 @@ export default function DashboardPage() {
                     </div>
                     <p className="text-xs text-slate-400">{item.name}</p>
                   </div>
-                  <div className="text-right">
-                    <span className="rounded-lg bg-emerald-500/15 px-2 py-1 text-xs font-bold text-emerald-400">
-                      {item.scan.compositeScore}/100
-                    </span>
-                  </div>
+                  <span className="rounded-lg bg-emerald-500/15 px-2 py-1 text-xs font-bold text-emerald-400">
+                    {item.compositeScore}/100
+                  </span>
                 </div>
-                <div className="mt-3 flex items-center justify-between text-xs">
-                  <span className="text-slate-300">
-                    PKR {item.price.toFixed(2)}{" "}
-                    <span className={item.changePercent >= 0 ? "text-emerald-400" : "text-rose-400"}>
-                      ({item.changePercent >= 0 ? "+" : ""}
-                      {item.changePercent}%)
-                    </span>
-                  </span>
-                  <span className="font-semibold text-cyan-400">
-                    {item.scan.signal.replace("_", " ")}
-                  </span>
+                <div className="mt-3 text-xs font-semibold text-cyan-400">
+                  {item.signal.replace("_", " ")}
                 </div>
               </Link>
             ))}
@@ -192,9 +191,9 @@ export default function DashboardPage() {
           className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4 transition hover:border-slate-700"
         >
           <TrendingUp className="h-5 w-5 text-cyan-400" />
-          <h3 className="mt-2 font-semibold text-white">Stock Analyzer & Screener</h3>
+          <h3 className="mt-2 font-semibold text-white">Live Stock Analyzer</h3>
           <p className="mt-1 text-xs text-slate-400">
-            Screen PSX companies by P/E, ROE, Dividend Yield, and inspect 5-pillar fundamentals.
+            Search 1,000+ PSX companies with real EOD OHLCV prices & fundamentals.
           </p>
         </Link>
         <Link
@@ -204,7 +203,7 @@ export default function DashboardPage() {
           <ShieldCheck className="h-5 w-5 text-emerald-400" />
           <h3 className="mt-2 font-semibold text-white">Mutual Fund Compositions</h3>
           <p className="mt-1 text-xs text-slate-400">
-            Inspect Top 10 holdings, AUM, expense ratios, and reverse-search any stock across funds.
+            Inspect Top 10 holdings, AUM, expense ratios, and reverse-search any stock.
           </p>
         </Link>
         <Link
@@ -214,7 +213,7 @@ export default function DashboardPage() {
           <Sparkles className="h-5 w-5 text-amber-400" />
           <h3 className="mt-2 font-semibold text-white">ROI, SIP, CGT & Zakat Tools</h3>
           <p className="mt-1 text-xs text-slate-400">
-            Calculate PSX brokerage deductions, FBR Section 37A CGT, SIP compounding, and Zakat.
+            Calculate PSX brokerage deductions, FBR Section 37A CGT, SIP, and Zakat.
           </p>
         </Link>
       </div>

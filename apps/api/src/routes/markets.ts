@@ -17,16 +17,49 @@ import {
 
 export const marketRoutes = new Hono();
 
-// List symbols (with optional exchange & search filter)
+// List symbols (with optional exchange & search filter) + latest real EOD price
 marketRoutes.get("/stocks", async (c) => {
   const exchange = c.req.query("exchange") ?? "PSX";
   const search = c.req.query("q")?.trim().toUpperCase();
+  const limit = Math.min(Number(c.req.query("limit") ?? 100), 500);
 
-  const rows = await db
-    .select()
-    .from(stockmarketsymbols)
-    .where(and(eq(stockmarketsymbols.exchangeCode, exchange), eq(stockmarketsymbols.isActive, 1)))
-    .limit(200);
+  const latestQuotes = await db.execute(sql`
+    SELECT DISTINCT ON (s.symbol)
+      s.stockmarketsymbolsid AS "stockMarketSymbolsId",
+      s.exchangecode AS "exchangeCode",
+      s.symbol,
+      s.name,
+      s.sectorname AS "sectorName",
+      s.isetf AS "isEtf",
+      s.isshariah AS "isShariah",
+      d.close AS "latestClose",
+      d.open AS "latestOpen",
+      d.high AS "latestHigh",
+      d.low AS "latestLow",
+      d.volume AS "latestVolume",
+      d.date AS "latestDate"
+    FROM stocks.stockmarketsymbols s
+    LEFT JOIN stocks.stockmarketdata d
+      ON d.exchangecode = s.exchangecode AND d.symbol = s.symbol
+    WHERE s.exchangecode = ${exchange} AND s.isactive = 1
+    ORDER BY s.symbol, d.date DESC
+  `);
+
+  const rows = latestQuotes.rows as Array<{
+    stockMarketSymbolsId: number;
+    exchangeCode: string;
+    symbol: string;
+    name: string;
+    sectorName: string | null;
+    isEtf: number;
+    isShariah: number;
+    latestClose: string | null;
+    latestOpen: string | null;
+    latestHigh: string | null;
+    latestLow: string | null;
+    latestVolume: number | null;
+    latestDate: string | null;
+  }>;
 
   const filtered = search
     ? rows.filter(
@@ -36,7 +69,11 @@ marketRoutes.get("/stocks", async (c) => {
       )
     : rows;
 
-  return c.json({ exchange, count: filtered.length, symbols: filtered });
+  return c.json({
+    exchange,
+    totalCount: filtered.length,
+    symbols: filtered.slice(0, limit),
+  });
 });
 
 // Sarmaaya-style Stock Analyzer Detail (Symbol + Fundamentals + SCAN Score + OHLCV)
