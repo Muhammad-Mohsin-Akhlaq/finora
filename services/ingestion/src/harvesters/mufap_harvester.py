@@ -286,7 +286,7 @@ class MufapHarvester:
 
     funds_rows = await db.fetch(
         "SELECT fundid, mufapfundid, mufapamcid, name FROM mutualfunds.fund"
-        " WHERE isactive = 1 ORDER BY name ASC;"
+        " ORDER BY name ASC;"
     )
     console.log(
         f"[bold cyan]Step 3/3: Bootstrapping NAV history for {len(funds_rows)}"
