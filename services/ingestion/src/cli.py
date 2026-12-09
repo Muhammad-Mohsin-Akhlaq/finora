@@ -16,6 +16,7 @@ from .core.database import db
 from .core.config import settings
 from .harvesters.psx_harvester import PsxHarvester
 from .harvesters.mufap_harvester import MufapHarvester
+from .harvesters.market_extras_harvester import MarketExtrasHarvester
 
 app = typer.Typer(
     help="OmniVest Data Ingestion & Market Harvester Engine",
@@ -98,6 +99,9 @@ def sync(
         console.rule("[bold cyan]Syncing PSX Market Daily Data[/bold cyan]")
         psx = PsxHarvester()
         await psx.sync_daily()
+        extras = MarketExtrasHarvester()
+        await extras.sync_fx_rates()
+        await extras.compute_all_scan_scores()
 
       if market.lower() in ("all", "mufap"):
         console.rule("[bold cyan]Syncing MUFAP Mutual Funds Daily NAVs[/bold cyan]")

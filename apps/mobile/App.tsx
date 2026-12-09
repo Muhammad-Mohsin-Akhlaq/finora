@@ -13,7 +13,7 @@ import { StatusBar } from "expo-status-bar";
 import { calculateSIP, calculateCapitalGainsTax } from "@finora/finance";
 import { mobileFetch } from "./src/api";
 
-type Tab = "HOME" | "SCAN" | "ANALYZER" | "PORTFOLIO" | "TOOLS";
+type Tab = "HOME" | "SCAN" | "ANALYZER" | "PORTFOLIO" | "FUNDS" | "COMPARE" | "TOOLS";
 
 interface ScanPick {
   symbol: string;
@@ -21,7 +21,6 @@ interface ScanPick {
   compositeScore: number;
   signal: string;
   reasons: string[];
-  isShariah: number;
 }
 
 interface MarketStock {
@@ -35,7 +34,6 @@ interface PortfolioItem {
   portfolioId: number;
   portfolioName: string;
   institutionName: string | null;
-  cashAccounts: Array<{ accountName: string; balance: string; currency: string }>;
 }
 
 interface HoldingItem {
@@ -44,9 +42,23 @@ interface HoldingItem {
   quantity: number;
   averageCost: number;
   currentPrice: number;
-  currentValue: number;
   unrealizedPnL: number;
   unrealizedPnLPercentage: number;
+}
+
+interface FundCompItem {
+  compositionId: number;
+  name: string;
+  category: string;
+  riskProfile: string;
+  topHoldings: Array<{ symbol: string; weightPercent: number }>;
+}
+
+interface CompareSeriesItem {
+  id: string;
+  label: string;
+  category: string;
+  totalReturnPercent: number;
 }
 
 export default function App() {
@@ -54,7 +66,7 @@ export default function App() {
   const [token, setToken] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
 
-  // Login form
+  // Login
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
@@ -65,7 +77,16 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState("");
   const [portfolios, setPortfolios] = useState<PortfolioItem[]>([]);
   const [holdings, setHoldings] = useState<HoldingItem[]>([]);
+  const [funds, setFunds] = useState<FundCompItem[]>([]);
+  const [fundReverseQ, setFundReverseQ] = useState("");
+  const [compareSeries, setCompareSeries] = useState<CompareSeriesItem[]>([]);
   const [loading, setLoading] = useState(false);
+
+  // Quick Trade Form
+  const [tradeSym, setTradeSym] = useState("MEBL");
+  const [tradeQty, setTradeQty] = useState("100");
+  const [tradePrice, setTradePrice] = useState("246");
+  const [tradeMsg, setTradeMsg] = useState("");
 
   // Calculators
   const [sipMonthly, setSipMonthly] = useState("25000");
@@ -77,8 +98,16 @@ export default function App() {
   });
 
   useEffect(() => {
-    mobileFetch<{ picks: ScanPick[] }>("/api/v1/scan/shortlist?minScore=50")
-      .then((res) => setScanPicks(res.picks))
+    mobileFetch<{ picks: ScanPick[] }>("/api/v1/scan/shortlist?minScore=60")
+      .then((res) => setScanPicks(res.picks.slice(0, 30)))
+      .catch(() => {});
+    mobileFetch<{ compositions: FundCompItem[] }>("/api/v1/markets/compositions")
+      .then((res) => setFunds(res.compositions))
+      .catch(() => {});
+    mobileFetch<{ series: CompareSeriesItem[] }>(
+      "/api/v1/compare?benchmarks=KSE100,KMI30&fundIds=101"
+    )
+      .then((res) => setCompareSeries(res.series))
       .catch(() => {});
   }, []);
 
@@ -155,6 +184,40 @@ export default function App() {
     }
   };
 
+  const handleRecordTrade = async () => {
+    if (!token || !portfolios[0]) return;
+    setTradeMsg("");
+    try {
+      await mobileFetch(
+        "/api/v1/trades/stocks",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            portfolioId: portfolios[0].portfolioId,
+            symbol: tradeSym.trim().toUpperCase(),
+            tradeType: "BUY",
+            tradeDate: new Date().toISOString().slice(0, 10),
+            quantity: Number(tradeQty),
+            pricePerShare: Number(tradePrice),
+          }),
+        },
+        token
+      );
+      setTradeMsg("Trade recorded!");
+      await loadPortfolioData(token);
+    } catch (e) {
+      setTradeMsg(e instanceof Error ? e.message : "Trade failed");
+    }
+  };
+
+  const filteredFunds = fundReverseQ.trim()
+    ? funds.filter((f) =>
+        f.topHoldings.some(
+          (h) => h.symbol.toUpperCase() === fundReverseQ.trim().toUpperCase()
+        )
+      )
+    : funds;
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="light" />
@@ -182,7 +245,6 @@ export default function App() {
                 <TouchableOpacity style={styles.primaryBtn} onPress={handleQuickDemo}>
                   <Text style={styles.primaryBtnText}>1-Click Explore Demo Sandbox</Text>
                 </TouchableOpacity>
-
                 <TextInput
                   value={identifier}
                   onChangeText={setIdentifier}
@@ -219,7 +281,7 @@ export default function App() {
 
         {tab === "SCAN" && (
           <View style={styles.section}>
-            <Text style={styles.cardTitle}>Live SCAN Quantitative Picks</Text>
+            <Text style={styles.cardTitle}>Live SCAN Quantitative Picks ({scanPicks.length})</Text>
             {scanPicks.map((p) => (
               <View key={p.symbol} style={styles.card}>
                 <View style={styles.rowBetween}>
@@ -230,9 +292,7 @@ export default function App() {
                   {p.name} • {p.signal.replace("_", " ")}
                 </Text>
                 {p.reasons.map((r) => (
-                  <Text key={r} style={styles.reason}>
-                    • {r}
-                  </Text>
+                  <Text key={r} style={styles.reason}>• {r}</Text>
                 ))}
               </View>
             ))}
@@ -258,9 +318,7 @@ export default function App() {
                     {s.latestClose ? `PKR ${Number(s.latestClose).toFixed(2)}` : "—"}
                   </Text>
                 </View>
-                <Text style={styles.muted}>
-                  {s.name} • {s.latestDate ?? "No EOD"}
-                </Text>
+                <Text style={styles.muted}>{s.name} • {s.latestDate ?? "No EOD"}</Text>
               </View>
             ))}
           </View>
@@ -268,7 +326,7 @@ export default function App() {
 
         {tab === "PORTFOLIO" && (
           <View style={styles.section}>
-            <Text style={styles.cardTitle}>Live Portfolio Holdings</Text>
+            <Text style={styles.cardTitle}>Live Portfolio &amp; Trade Entry</Text>
             {!token ? (
               <View style={styles.card}>
                 <Text style={styles.muted}>Sign in on Home tab to view live holdings.</Text>
@@ -277,21 +335,72 @@ export default function App() {
                 </TouchableOpacity>
               </View>
             ) : (
-              holdings.map((h) => (
-                <View key={h.symbol} style={styles.card}>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.symbol}>{h.symbol}</Text>
-                    <Text style={h.unrealizedPnL >= 0 ? styles.positive : styles.errorText}>
-                      {h.unrealizedPnL >= 0 ? "+" : ""}
-                      PKR {h.unrealizedPnL.toLocaleString()} ({h.unrealizedPnLPercentage}%)
+              <>
+                <View style={styles.card}>
+                  <Text style={styles.cardTitle}>Quick Buy Trade</Text>
+                  <TextInput value={tradeSym} onChangeText={setTradeSym} placeholder="Ticker" placeholderTextColor="#64748b" style={styles.input} autoCapitalize="characters" />
+                  <TextInput value={tradeQty} onChangeText={setTradeQty} placeholder="Qty" keyboardType="numeric" placeholderTextColor="#64748b" style={styles.input} />
+                  <TextInput value={tradePrice} onChangeText={setTradePrice} placeholder="Price (PKR)" keyboardType="numeric" placeholderTextColor="#64748b" style={styles.input} />
+                  <TouchableOpacity style={styles.primaryBtn} onPress={handleRecordTrade}>
+                    <Text style={styles.primaryBtnText}>Record Buy Trade</Text>
+                  </TouchableOpacity>
+                  {tradeMsg ? <Text style={styles.positive}>{tradeMsg}</Text> : null}
+                </View>
+                {holdings.map((h) => (
+                  <View key={h.symbol} style={styles.card}>
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.symbol}>{h.symbol}</Text>
+                      <Text style={h.unrealizedPnL >= 0 ? styles.positive : styles.errorText}>
+                        {h.unrealizedPnL >= 0 ? "+" : ""}PKR {h.unrealizedPnL.toLocaleString()} ({h.unrealizedPnLPercentage}%)
+                      </Text>
+                    </View>
+                    <Text style={styles.rowText}>
+                      Qty: {h.quantity} • Avg: {h.averageCost} • Now: {h.currentPrice}
                     </Text>
                   </View>
-                  <Text style={styles.rowText}>
-                    Qty: {h.quantity} • Avg: {h.averageCost} • Now: {h.currentPrice}
+                ))}
+              </>
+            )}
+          </View>
+        )}
+
+        {tab === "FUNDS" && (
+          <View style={styles.section}>
+            <Text style={styles.cardTitle}>Mutual Fund Compositions &amp; Reverse Search</Text>
+            <TextInput
+              value={fundReverseQ}
+              onChangeText={setFundReverseQ}
+              placeholder="Reverse search ticker (e.g. MEBL, OGDC)"
+              placeholderTextColor="#64748b"
+              style={styles.input}
+              autoCapitalize="characters"
+            />
+            {filteredFunds.map((f) => (
+              <View key={f.compositionId} style={styles.card}>
+                <Text style={styles.symbol}>{f.name}</Text>
+                <Text style={styles.muted}>{f.category} • {f.riskProfile} Risk</Text>
+                {f.topHoldings.slice(0, 5).map((h) => (
+                  <Text key={h.symbol} style={styles.reason}>• {h.symbol}: {h.weightPercent}%</Text>
+                ))}
+              </View>
+            ))}
+          </View>
+        )}
+
+        {tab === "COMPARE" && (
+          <View style={styles.section}>
+            <Text style={styles.cardTitle}>Index vs. Mutual Funds Return</Text>
+            {compareSeries.map((s) => (
+              <View key={s.id} style={styles.card}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.symbol}>{s.label}</Text>
+                  <Text style={styles.positive}>
+                    {s.totalReturnPercent >= 0 ? "+" : ""}{s.totalReturnPercent}%
                   </Text>
                 </View>
-              ))
-            )}
+                <Text style={styles.muted}>{s.category}</Text>
+              </View>
+            ))}
           </View>
         )}
 
@@ -299,37 +408,27 @@ export default function App() {
           <View style={styles.section}>
             <View style={styles.card}>
               <Text style={styles.cardTitle}>SIP Compounding Calculator (18% / 10Y)</Text>
-              <TextInput
-                value={sipMonthly}
-                onChangeText={setSipMonthly}
-                keyboardType="numeric"
-                style={styles.input}
-              />
-              <Text style={styles.rowText}>
-                Invested: PKR {sipResult.totalInvested.toLocaleString()}
-              </Text>
-              <Text style={styles.positive}>
-                Future Value: PKR {sipResult.futureValue.toLocaleString()}
-              </Text>
+              <TextInput value={sipMonthly} onChangeText={setSipMonthly} keyboardType="numeric" style={styles.input} />
+              <Text style={styles.rowText}>Invested: PKR {sipResult.totalInvested.toLocaleString()}</Text>
+              <Text style={styles.positive}>Future Value: PKR {sipResult.futureValue.toLocaleString()}</Text>
             </View>
             <View style={styles.card}>
               <Text style={styles.cardTitle}>FBR Sec 37A CGT (Sample PKR 150k Gain)</Text>
               <Text style={styles.rowText}>
-                Active Filer (&lt;1Y @ {cgtResult.cgtRatePercent}%): Tax PKR{" "}
-                {cgtResult.taxAmount.toLocaleString()}
+                Active Filer (&lt;1Y @ {cgtResult.cgtRatePercent}%): Tax PKR {cgtResult.taxAmount.toLocaleString()}
               </Text>
             </View>
           </View>
         )}
       </ScrollView>
 
-      <View style={styles.tabBar}>
-        {(["HOME", "SCAN", "ANALYZER", "PORTFOLIO", "TOOLS"] as Tab[]).map((t) => (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabBarWrap} contentContainerStyle={styles.tabBar}>
+        {(["HOME", "SCAN", "ANALYZER", "PORTFOLIO", "FUNDS", "COMPARE", "TOOLS"] as Tab[]).map((t) => (
           <TouchableOpacity key={t} onPress={() => setTab(t)} style={styles.tabBtn}>
             <Text style={[styles.tabLabel, tab === t && styles.tabLabelActive]}>{t}</Text>
           </TouchableOpacity>
         ))}
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -357,8 +456,9 @@ const styles = StyleSheet.create({
   primaryBtnText: { color: "#020617", fontWeight: "700", fontSize: 14 },
   secondaryBtn: { backgroundColor: "#1e293b", borderRadius: 10, padding: 12, alignItems: "center", marginTop: 6 },
   secondaryBtnText: { color: "#ffffff", fontWeight: "600", fontSize: 14 },
-  tabBar: { flexDirection: "row", borderTopWidth: 1, borderTopColor: "#1e293b", backgroundColor: "#090d16", paddingVertical: 10 },
-  tabBtn: { flex: 1, alignItems: "center" },
+  tabBarWrap: { maxHeight: 48, borderTopWidth: 1, borderTopColor: "#1e293b", backgroundColor: "#090d16" },
+  tabBar: { flexDirection: "row", alignItems: "center", paddingHorizontal: 8 },
+  tabBtn: { paddingHorizontal: 12, paddingVertical: 12 },
   tabLabel: { color: "#64748b", fontSize: 11, fontWeight: "600" },
   tabLabelActive: { color: "#34d399" },
 });

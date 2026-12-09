@@ -1,28 +1,64 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
-import { SAMPLE_FUND_COMPOSITIONS } from "@/lib/sampleData";
+import { apiFetch } from "@/lib/api";
+
+interface FundCompositionItem {
+  compositionId: number;
+  symbol: string;
+  name: string;
+  category: string;
+  riskProfile: string;
+  aumPkrMillion: string | null;
+  expenseRatioPercent: string | null;
+  navPerUnit: string | null;
+  topHoldings: Array<{ symbol: string; name: string; weightPercent: number }>;
+}
+
+interface ReverseMatch {
+  compositionId: number;
+  fundName: string;
+  symbol: string;
+  category: string;
+  riskProfile: string;
+  weightPercent: number;
+}
 
 export default function FundsPage() {
+  const [compositions, setCompositions] = useState<FundCompositionItem[]>([]);
   const [reverseTicker, setReverseTicker] = useState("");
+  const [reverseMatches, setReverseMatches] = useState<ReverseMatch[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const tickerUpper = reverseTicker.trim().toUpperCase();
-  const reverseMatches = tickerUpper
-    ? SAMPLE_FUND_COMPOSITIONS.map((f) => {
-        const hit = f.topHoldings.find((h) => h.symbol === tickerUpper);
-        return hit ? { fund: f, weight: hit.weightPercent } : null;
-      }).filter(Boolean)
-    : [];
+  useEffect(() => {
+    apiFetch<{ compositions: FundCompositionItem[] }>("/api/v1/markets/compositions")
+      .then((res) => setCompositions(res.compositions))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    const q = reverseTicker.trim().toUpperCase();
+    if (!q) {
+      setReverseMatches([]);
+      return;
+    }
+    apiFetch<{ matches: ReverseMatch[] }>(
+      `/api/v1/markets/compositions?symbol=${encodeURIComponent(q)}`
+    )
+      .then((res) => setReverseMatches(res.matches))
+      .catch(() => setReverseMatches([]));
+  }, [reverseTicker]);
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-white sm:text-3xl">
-          Mutual Fund Compositions & Reverse Search
+          Mutual Fund Compositions &amp; Reverse Search
         </h1>
         <p className="mt-1 text-sm text-slate-400">
-          Inspect Top 10 stock holdings, AUM, expense ratios, and discover which funds hold any PSX ticker.
+          Inspect live Top 10 stock holdings, AUM, expense ratios, and reverse-search any PSX ticker across funds.
         </p>
       </div>
 
@@ -41,24 +77,24 @@ export default function FundsPage() {
           />
         </div>
 
-        {tickerUpper && (
+        {reverseTicker.trim() && (
           <div className="mt-4">
             {reverseMatches.length === 0 ? (
               <p className="text-xs text-slate-400">
-                No tracked funds currently report {tickerUpper} in top holdings.
+                No tracked funds currently report {reverseTicker.toUpperCase()} in top holdings.
               </p>
             ) : (
               <div className="grid gap-2 sm:grid-cols-2">
                 {reverseMatches.map((m) => (
                   <div
-                    key={m!.fund.symbol}
+                    key={m.compositionId}
                     className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm"
                   >
                     <div>
-                      <div className="font-semibold text-white">{m!.fund.name}</div>
-                      <div className="text-xs text-slate-300">{m!.fund.amc}</div>
+                      <div className="font-semibold text-white">{m.fundName}</div>
+                      <div className="text-xs text-slate-300">{m.category}</div>
                     </div>
-                    <span className="font-bold text-emerald-400">{m!.weight}% weight</span>
+                    <span className="font-bold text-emerald-400">{m.weightPercent}% weight</span>
                   </div>
                 ))}
               </div>
@@ -67,63 +103,65 @@ export default function FundsPage() {
         )}
       </div>
 
-      {/* Fund Composition Cards */}
-      <div className="grid gap-5 lg:grid-cols-3">
-        {SAMPLE_FUND_COMPOSITIONS.map((f) => (
-          <div
-            key={f.symbol}
-            className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5"
-          >
-            <div className="flex items-start justify-between">
-              <div>
-                <span className="text-xs font-semibold text-cyan-400">
-                  {f.category}
+      {loading ? (
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-8 text-center text-sm text-slate-400">
+          Loading mutual fund compositions from Supabase...
+        </div>
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-3">
+          {compositions.map((f) => (
+            <div key={f.compositionId} className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
+              <div className="flex items-start justify-between">
+                <div>
+                  <span className="text-xs font-semibold text-cyan-400">{f.category}</span>
+                  <h3 className="mt-0.5 text-lg font-bold text-white">{f.name}</h3>
+                  <p className="text-xs text-slate-400">{f.symbol}</p>
+                </div>
+                <span className="rounded-lg bg-slate-800 px-2 py-1 text-xs font-semibold text-emerald-400">
+                  {f.riskProfile} Risk
                 </span>
-                <h3 className="mt-0.5 text-lg font-bold text-white">{f.name}</h3>
-                <p className="text-xs text-slate-400">{f.amc}</p>
               </div>
-              <span className="rounded-lg bg-slate-800 px-2 py-1 text-xs font-semibold text-emerald-400">
-                +{f.return1YPercent}% 1Y
-              </span>
-            </div>
 
-            <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-slate-950/70 p-3 text-center text-xs">
-              <div>
-                <div className="text-slate-400">NAV</div>
-                <div className="mt-0.5 font-bold text-white">{f.navPerUnit}</div>
-              </div>
-              <div>
-                <div className="text-slate-400">AUM (M)</div>
-                <div className="mt-0.5 font-bold text-white">
-                  {f.aumPkrMillion.toLocaleString()}
+              <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-slate-950/70 p-3 text-center text-xs">
+                <div>
+                  <div className="text-slate-400">NAV</div>
+                  <div className="mt-0.5 font-bold text-white">
+                    {f.navPerUnit ? Number(f.navPerUnit).toFixed(2) : "—"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-400">AUM (M)</div>
+                  <div className="mt-0.5 font-bold text-white">
+                    {f.aumPkrMillion ? Number(f.aumPkrMillion).toLocaleString() : "—"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-400">Exp. Ratio</div>
+                  <div className="mt-0.5 font-bold text-white">
+                    {f.expenseRatioPercent ? `${f.expenseRatioPercent}%` : "—"}
+                  </div>
                 </div>
               </div>
-              <div>
-                <div className="text-slate-400">Exp. Ratio</div>
-                <div className="mt-0.5 font-bold text-white">{f.expenseRatioPercent}%</div>
-              </div>
-            </div>
 
-            <div className="mt-4">
-              <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Top Holdings
-              </div>
-              <div className="mt-2 space-y-2">
-                {f.topHoldings.map((h) => (
-                  <div key={h.symbol} className="flex items-center justify-between text-xs">
-                    <span className="text-slate-200">
-                      <strong className="text-white">{h.symbol}</strong> — {h.name}
-                    </span>
-                    <span className="font-semibold text-emerald-400">
-                      {h.weightPercent}%
-                    </span>
-                  </div>
-                ))}
+              <div className="mt-4">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Top Holdings
+                </div>
+                <div className="mt-2 space-y-2">
+                  {f.topHoldings.map((h) => (
+                    <div key={h.symbol} className="flex items-center justify-between text-xs">
+                      <span className="text-slate-200">
+                        <strong className="text-white">{h.symbol}</strong> — {h.name}
+                      </span>
+                      <span className="font-semibold text-emerald-400">{h.weightPercent}%</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
