@@ -16,7 +16,7 @@ jobs:
           python-version: "3.12"
       - name: Install ingestion dependencies
         run: pip install -r services/ingestion/requirements.txt
-      - name: Run daily PSX & MUFAP incremental sync
+      - name: Run daily PSX incremental sync
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: python services/ingestion/src/main.py sync --market all
+        run: python services/ingestion/src/main.py sync --market psx
