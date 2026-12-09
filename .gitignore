@@ -10,3 +10,4 @@ __pycache__
 *.pyc
 .turbo
 .DS_Store
+apps/mobile/android
