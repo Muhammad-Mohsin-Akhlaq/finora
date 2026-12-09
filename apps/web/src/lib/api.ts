@@ -1,5 +1,6 @@
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL ?? "https://finora-api-theta.vercel.app";
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL ?? "https://finora-api-theta.vercel.app"
+).replace(/\/+$/, "");
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
