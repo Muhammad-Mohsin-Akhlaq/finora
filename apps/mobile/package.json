@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@babel/runtime": "^8.1.5",
     "@finora/finance": "workspace:*",
     "@finora/types": "workspace:*",
     "expo": "~52.0.0",
