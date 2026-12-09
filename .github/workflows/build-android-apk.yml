@@ -1,0 +1,55 @@
+name: Build Android APK & Publish Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install workspace dependencies
+        run: pnpm install
+
+      - name: Expo prebuild Android
+        working-directory: apps/mobile
+        run: CI=1 npx expo prebuild --platform android
+
+      - name: Build Android Release APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Rename APK
+        run: cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk finora-android.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: finora-android-apk
+          path: finora-android.apk
+
+      - name: Publish to GitHub Releases (Free Direct Download)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0-android
+          name: Finora Android APK (v0.1.0)
+          body: Direct installable Android APK connected to https://finora-api-theta.vercel.app
+          files: finora-android.apk
