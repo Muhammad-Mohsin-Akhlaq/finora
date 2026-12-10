@@ -1,7 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Sparkles,
@@ -11,7 +12,10 @@ import {
   GitCompare,
   Briefcase,
   BellRing,
+  LogOut,
+  UserCheck,
 } from "lucide-react";
+import { apiFetch, clearToken, getToken } from "@/lib/api";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -24,8 +28,43 @@ const navItems = [
   { href: "/calculators", label: "Tools", icon: Calculator },
 ];
 
+interface NavUser {
+  fullName: string;
+  email: string;
+  isFiler: boolean;
+  isDemo: boolean;
+}
+
 export function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const [user, setUser] = useState<NavUser | null>(null);
+
+  const syncUser = () => {
+    const token = getToken();
+    if (!token) {
+      setUser(null);
+      return;
+    }
+    apiFetch<NavUser>("/api/v1/auth/me")
+      .then((u) => setUser(u))
+      .catch(() => {
+        clearToken();
+        setUser(null);
+      });
+  };
+
+  useEffect(() => {
+    syncUser();
+    window.addEventListener("finora-auth-changed", syncUser);
+    return () => window.removeEventListener("finora-auth-changed", syncUser);
+  }, []);
+
+  const handleLogout = () => {
+    clearToken();
+    setUser(null);
+    router.push("/login");
+  };
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#090d16]/90 backdrop-blur-md">
@@ -44,7 +83,7 @@ export function Navbar() {
           </div>
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-1 lg:flex">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
@@ -52,7 +91,7 @@ export function Navbar() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium transition ${
                   active
                     ? "bg-slate-800 text-emerald-400"
                     : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
@@ -66,20 +105,46 @@ export function Navbar() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <span className="hidden rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300 sm:inline-flex">
-            Active Filer
-          </span>
-          <Link
-            href="/login"
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:border-slate-600"
-          >
-            Sign In
-          </Link>
+          {user ? (
+            <>
+              <span
+                className={`hidden rounded-full border px-2.5 py-1 text-xs font-medium sm:inline-flex ${
+                  user.isFiler
+                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                    : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                }`}
+              >
+                {user.isFiler ? "Active Filer" : "Non-Filer"}
+              </span>
+              <Link
+                href="/portfolio"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:border-slate-600"
+              >
+                <UserCheck className="h-3.5 w-3.5 text-emerald-400" />
+                <span className="max-w-[120px] truncate">{user.fullName}</span>
+              </Link>
+              <button
+                onClick={handleLogout}
+                title="Sign Out"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:border-rose-500/40 hover:text-rose-300"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+            </>
+          ) : (
+            <Link
+              href="/login"
+              className="rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+            >
+              Sign In
+            </Link>
+          )}
         </div>
       </div>
 
-      {/* Mobile bottom-style scrollable nav */}
-      <div className="flex gap-1 overflow-x-auto border-t border-slate-800/60 px-3 py-2 md:hidden">
+      {/* Mobile/Tablet scrollable nav */}
+      <div className="flex gap-1 overflow-x-auto border-t border-slate-800/60 px-3 py-2 lg:hidden">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href;

@@ -57,10 +57,12 @@ export default function AnalyzerPage() {
   const [selectedSymbol, setSelectedSymbol] = useState("MEBL");
   const [detail, setDetail] = useState<AnalyzerResponse | null>(null);
   const [loadingList, setLoadingList] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
     setLoadingList(true);
+    setError("");
     const qParam = query.trim() ? `&q=${encodeURIComponent(query.trim())}` : "";
     apiFetch<{ totalCount: number; symbols: StockListItem[] }>(
       `/api/v1/markets/stocks?exchange=PSX&limit=80${qParam}`
@@ -70,7 +72,9 @@ export default function AnalyzerPage() {
         setStocks(res.symbols);
         setTotalCount(res.totalCount);
       })
-      .catch(() => {})
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : "Failed to load PSX symbols");
+      })
       .finally(() => {
         if (active) setLoadingList(false);
       });
@@ -85,7 +89,9 @@ export default function AnalyzerPage() {
       .then((res) => {
         if (active) setDetail(res);
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : "Failed to load stock detail");
+      });
     return () => {
       active = false;
     };
@@ -122,6 +128,12 @@ export default function AnalyzerPage() {
           />
         </div>
       </div>
+
+      {error && (
+        <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-300">
+          {error}
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Live Screener List */}

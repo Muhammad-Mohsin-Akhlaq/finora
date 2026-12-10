@@ -29,17 +29,21 @@ export default function ScanPage() {
   const [shariahOnly, setShariahOnly] = useState(false);
   const [picks, setPicks] = useState<LiveScanPick[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setError("");
     apiFetch<{ count: number; picks: LiveScanPick[] }>(
       `/api/v1/scan/shortlist?minScore=${minScore}`
     )
       .then((res) => {
         if (active) setPicks(res.picks);
       })
-      .catch(() => {})
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : "Failed to load SCAN picks");
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
@@ -87,7 +91,11 @@ export default function ScanPage() {
         </div>
       </div>
 
-      {loading ? (
+      {error ? (
+        <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-300">
+          {error}
+        </div>
+      ) : loading ? (
         <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-8 text-center text-sm text-slate-400">
           Loading live SCAN shortlist from Finora API...
         </div>

@@ -8,11 +8,11 @@ type AppEnv = { Variables: { user: AuthPayload } };
 export const authRoutes = new Hono<AppEnv>();
 
 const registerSchema = z.object({
-  fullName: z.string().min(2),
-  email: z.string().email(),
-  password: z.string().min(6),
-  cnic: z.string().optional(),
-  phone: z.string().optional(),
+  fullName: z.string().trim().min(2, "Full name must be at least 2 characters"),
+  email: z.string().trim().email("Please enter a valid email address"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+  cnic: z.string().trim().optional(),
+  phone: z.string().trim().optional(),
   baseCurrency: z.string().default("PKR"),
   taxJurisdiction: z.enum(["PK", "US", "AE", "UK", "NONE"]).default("PK"),
   isFiler: z.boolean().default(false),
@@ -21,21 +21,26 @@ const registerSchema = z.object({
 });
 
 authRoutes.post("/register", async (c) => {
-  const body = await c.req.json();
+  const body = await c.req.json().catch(() => ({}));
   const parsed = registerSchema.safeParse(body);
   if (!parsed.success) {
-    return c.json({ error: parsed.error.flatten() }, 400);
+    const firstMsg = parsed.error.errors.map((e) => e.message).join(" • ");
+    return c.json({ error: firstMsg || "Invalid registration details" }, 400);
   }
   const d = parsed.data;
 
   const existing = await db
     .select({ customerId: customers.customerId })
     .from(customers)
-    .where(eq(customers.email, d.email.toLowerCase()))
+    .where(
+      d.cnic
+        ? or(eq(customers.email, d.email.toLowerCase()), eq(customers.cnic, d.cnic))
+        : eq(customers.email, d.email.toLowerCase())
+    )
     .limit(1);
 
   if (existing.length > 0) {
-    return c.json({ error: "Email is already registered" }, 409);
+    return c.json({ error: "An account with this email or CNIC is already registered" }, 409);
   }
 
   const passwordHash = await bcrypt.hash(d.password, 10);
